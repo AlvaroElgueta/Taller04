@@ -2,9 +2,9 @@
 
 ## Descripcion
 
-SPOOtify es un reproductor de musica y podcasts en Java. En este primer avance
-se carga `biblioteca.txt` y se muestran las canciones y episodios por consola.
-Todavia no se abre la interfaz grafica ni se reproducen los audios.
+SPOOtify es un reproductor de musica y podcasts en Java. La biblioteca se carga
+desde `biblioteca.txt` y se puede buscar desde la ventana. Cuando el WAV existe
+en su ruta, se puede reproducir, pausar y ver el progreso.
 
 ## Integrantes
 
@@ -13,7 +13,11 @@ Todavia no se abre la interfaz grafica ni se reproducen los audios.
 
 ## Estructura
 
-- `Taller04`: `App` lee y muestra la biblioteca; `Sistema` y `SistemaIMPL` manejan la lista.
+- `Taller04`: `App` carga la biblioteca y abre la ventana; `Sistema` y `SistemaIMPL` manejan la lista.
 - `Taller04.dominio`: clases `Audio`, `Cancion` y `EpisodioPodcast`.
 - `Taller04.factory`: `FactoryAudio` crea una cancion o un episodio segun la fila.
-- `biblioteca.txt`: datos de prueba, en la raiz del proyecto.
+- `Taller04.gui`: ventana de la biblioteca y panel de portada.
+- `Taller04.reproductor`: abre los archivos de audio y controla el clip actual.
+- `biblioteca.txt`: plantilla en la raiz del proyecto. Reemplazar las rutas de ejemplo por las de los archivos agregados.
+- `sonidos/`: los WAV se agregan manualmente.
+- `portadas/`: las imagenes se agregan manualmente. Si no hay una portada, se muestra el icono por defecto.

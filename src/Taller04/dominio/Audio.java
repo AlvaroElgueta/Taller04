@@ -1,5 +1,7 @@
 package Taller04.dominio;
 
+import java.util.Locale;
+
 /** Datos que comparten las canciones y los episodios. */
 public abstract class Audio {
 
@@ -27,5 +29,10 @@ public abstract class Audio {
 	/** Devuelve la ruta de la portada, o vacio si no tiene. */
 	public String getRutaPortada() {
 		return rutaPortada;
+	}
+
+	/** Comprueba si el titulo contiene el texto buscado. */
+	public boolean coincideCon(String consulta) {
+		return titulo.toLowerCase(Locale.ROOT).contains(consulta);
 	}
 }

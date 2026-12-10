@@ -1,5 +1,7 @@
 package Taller04.dominio;
 
+import java.util.Locale;
+
 /** Representa una cancion de la biblioteca. */
 public class Cancion extends Audio {
 
@@ -21,6 +23,13 @@ public class Cancion extends Audio {
 	/** Devuelve el genero de la cancion. */
 	public String getGenero() {
 		return genero;
+	}
+
+	/** Comprueba el titulo, el artista y el genero de la cancion. */
+	@Override
+	public boolean coincideCon(String consulta) {
+		return super.coincideCon(consulta) || artista.toLowerCase(Locale.ROOT).contains(consulta)
+				|| genero.toLowerCase(Locale.ROOT).contains(consulta);
 	}
 
 	/** Muestra la informacion de la cancion en la biblioteca. */

@@ -5,25 +5,27 @@ package Taller04;
 
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.util.ArrayList;
 import java.util.Scanner;
 
-import Taller04.dominio.Audio;
+import javax.swing.SwingUtilities;
 
-/** Carga y muestra la biblioteca de SPOOtify. */
+import Taller04.gui.VentanaPrincipal;
+
+/** Carga la biblioteca y abre SPOOtify. */
 public class App {
 
 	private static Scanner s;
 
-	/** Inicia el sistema y prueba la carga del archivo. */
+	/** Inicia el sistema y abre la biblioteca. */
 	public static void main(String[] args) {
-		Sistema sistema = new SistemaIMPL();
-		cargarBiblioteca(sistema);
-		mostrarBiblioteca(sistema);
+		Sistema sistema = SistemaIMPL.getInstancia();
+		String aviso = cargarBiblioteca(sistema);
+		SwingUtilities.invokeLater(() -> new VentanaPrincipal(sistema, aviso).setVisible(true));
 	}
 
-	/** Lee cada linea de biblioteca.txt y avisa si no se pudo cargar. */
-	private static void cargarBiblioteca(Sistema sistema) {
+	/** Lee la biblioteca y devuelve un aviso si no se pudo cargar completa. */
+	static String cargarBiblioteca(Sistema sistema) {
+		int invalidas = 0;
 		try {
 			s = new Scanner(new File("biblioteca.txt"), "UTF-8");
 			int numeroLinea = 0;
@@ -39,6 +41,7 @@ public class App {
 				String[] datos = linea.split(";", -1);
 				if (datos.length != 6) {
 					System.out.println("Linea invalida en biblioteca.txt: " + numeroLinea);
+					invalidas++;
 					continue;
 				}
 
@@ -51,21 +54,13 @@ public class App {
 
 				if (!sistema.agregarAudio(tipo, titulo, artistaOPodcast, extra, rutaSonido, rutaPortada)) {
 					System.out.println("Linea invalida en biblioteca.txt: " + numeroLinea);
+					invalidas++;
 				}
 			}
 			s.close();
 		} catch (FileNotFoundException e) {
-			System.out.println("No se encontro biblioteca.txt");
+			return "No se encontro biblioteca.txt";
 		}
-	}
-
-	/** Muestra los audios que quedaron guardados. */
-	private static void mostrarBiblioteca(Sistema sistema) {
-		ArrayList<Audio> biblioteca = sistema.obtenerBiblioteca();
-		System.out.println("=== Biblioteca SPOOtify ===");
-		for (int i = 0; i < biblioteca.size(); i++) {
-			System.out.println((i + 1) + ") " + biblioteca.get(i));
-		}
-		System.out.println("Audios cargados: " + biblioteca.size());
+		return invalidas == 0 ? "" : "Filas descartadas de biblioteca.txt: " + invalidas;
 	}
 }

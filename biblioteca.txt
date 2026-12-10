@@ -1,4 +1,1 @@
-cancion;Vuelta a casa;Grupo de prueba;Pop;sonidos/vuelta_a_casa.wav;portadas/vuelta_a_casa.png
-cancion;Tarde de lluvia;Grupo de prueba;Rock;sonidos/tarde_de_lluvia.wav;portadas/tarde_de_lluvia.png
-podcast;Conociendo Java;Entre Clases;1;sonidos/entre_clases_1.wav;portadas/entre_clases.png
-podcast;Objetos y referencias;Entre Clases;2;sonidos/entre_clases_2.wav;portadas/entre_clases.png
+cancion;Sonido de lluvia;Wikimedia Commons;Ambiente;sonidos/lluvia.wav;portadas/lluvia.jpg
