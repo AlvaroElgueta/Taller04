@@ -5,6 +5,8 @@
 SPOOtify es un reproductor de musica y podcasts en Java. La biblioteca se carga
 desde `biblioteca.txt` y se puede buscar desde la ventana. Cuando el WAV existe
 en su ruta, se puede reproducir, pausar y ver el progreso.
+Se pueden crear playlists con canciones y reproducirlas en orden normal,
+aleatorio o por duracion. Los episodios avanzan dentro del mismo podcast.
 
 ## Integrantes
 
@@ -13,8 +15,8 @@ en su ruta, se puede reproducir, pausar y ver el progreso.
 
 ## Estructura
 
-- `Taller04`: `App` carga la biblioteca y abre la ventana; `Sistema` y `SistemaIMPL` manejan la lista.
-- `Taller04.dominio`: clases `Audio`, `Cancion` y `EpisodioPodcast`.
+- `Taller04`: `App` carga la biblioteca y abre la ventana; `Sistema` y `SistemaIMPL` manejan la biblioteca y las playlists.
+- `Taller04.dominio`: clases `Audio`, `Cancion`, `EpisodioPodcast` y `Playlist`.
 - `Taller04.factory`: `FactoryAudio` crea una cancion o un episodio segun la fila.
 - `Taller04.gui`: ventana de la biblioteca y panel de portada.
 - `Taller04.reproductor`: abre los archivos de audio y controla el clip actual.

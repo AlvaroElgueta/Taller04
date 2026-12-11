@@ -3,19 +3,24 @@ package Taller04.gui;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.GridLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.ArrayList;
 import java.util.concurrent.ExecutionException;
+import java.util.function.Supplier;
 
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JList;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingWorker;
@@ -25,6 +30,9 @@ import javax.swing.event.DocumentListener;
 
 import Taller04.Sistema;
 import Taller04.dominio.Audio;
+import Taller04.dominio.Cancion;
+import Taller04.dominio.Playlist;
+import Taller04.reproductor.ModoReproduccion;
 import Taller04.reproductor.Reproductor;
 
 /** Biblioteca y controles basicos del reproductor. */
@@ -36,11 +44,20 @@ public class VentanaPrincipal extends JFrame {
 	private DefaultListModel<Audio> modelo = new DefaultListModel<>();
 	private JList<Audio> lista = new JList<>(modelo);
 	private JLabel avisoBiblioteca = new JLabel(" ");
+	private JButton agregarAPlaylist = new JButton("Agregar a playlist");
+	private JTextField nombrePlaylist = new JTextField();
+	private JButton crearPlaylist = new JButton("Crear playlist");
+	private JComboBox<Playlist> selectorPlaylist = new JComboBox<>();
+	private DefaultListModel<Cancion> modeloPlaylist = new DefaultListModel<>();
+	private JButton reproducirPlaylist = new JButton("Reproducir playlist");
 	private JLabel actual = new JLabel("Ningun audio en reproduccion");
 	private JLabel aviso = new JLabel(" ");
 	private JProgressBar progreso = new JProgressBar(0, 100);
 	private JButton reproducir = new JButton("Reproducir");
 	private JButton pausa = new JButton("Pausar");
+	private JButton anterior = new JButton("Anterior");
+	private JButton siguiente = new JButton("Siguiente");
+	private JComboBox<ModoReproduccion> modo = new JComboBox<>(ModoReproduccion.values());
 	private PanelPortada portada = new PanelPortada();
 	private Timer reloj;
 	private boolean cargando;
@@ -55,7 +72,10 @@ public class VentanaPrincipal extends JFrame {
 		setSize(800, 460);
 
 		JPanel principal = new JPanel(new BorderLayout(8, 0));
-		principal.add(crearBiblioteca(), BorderLayout.CENTER);
+		JTabbedPane pestanas = new JTabbedPane();
+		pestanas.addTab("Biblioteca", crearBiblioteca());
+		pestanas.addTab("Playlists", crearPanelPlaylists());
+		principal.add(pestanas, BorderLayout.CENTER);
 		principal.add(crearPanelAudio(), BorderLayout.EAST);
 		setContentPane(principal);
 		setLocationRelativeTo(null);
@@ -87,7 +107,30 @@ public class VentanaPrincipal extends JFrame {
 
 		lista.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 		panel.add(new JScrollPane(lista), BorderLayout.CENTER);
-		panel.add(avisoBiblioteca, BorderLayout.SOUTH);
+		JPanel abajo = new JPanel(new BorderLayout());
+		abajo.add(avisoBiblioteca, BorderLayout.WEST);
+		abajo.add(agregarAPlaylist, BorderLayout.EAST);
+		panel.add(abajo, BorderLayout.SOUTH);
+		return panel;
+	}
+
+	/** Crea los controles para nombrar, ver y reproducir playlists. */
+	private JPanel crearPanelPlaylists() {
+		JPanel panel = new JPanel(new BorderLayout(0, 4));
+		JPanel arriba = new JPanel(new GridLayout(2, 1, 0, 4));
+		JPanel nueva = new JPanel(new BorderLayout(4, 0));
+		nueva.add(nombrePlaylist, BorderLayout.CENTER);
+		nueva.add(crearPlaylist, BorderLayout.EAST);
+		arriba.add(nueva);
+		arriba.add(selectorPlaylist);
+		panel.add(arriba, BorderLayout.NORTH);
+		panel.add(new JScrollPane(new JList<>(modeloPlaylist)), BorderLayout.CENTER);
+		panel.add(reproducirPlaylist, BorderLayout.SOUTH);
+		ArrayList<Playlist> playlists = sistema.obtenerPlaylists();
+		for (int i = 0; i < playlists.size(); i++) {
+			selectorPlaylist.addItem(playlists.get(i));
+		}
+		actualizarPlaylist();
 		return panel;
 	}
 
@@ -101,10 +144,20 @@ public class VentanaPrincipal extends JFrame {
 		JPanel abajo = new JPanel(new BorderLayout());
 		abajo.add(progreso, BorderLayout.NORTH);
 
+		JPanel controles = new JPanel(new GridLayout(3, 1));
 		JPanel botones = new JPanel(new FlowLayout(FlowLayout.LEFT));
 		botones.add(reproducir);
 		botones.add(pausa);
-		abajo.add(botones, BorderLayout.CENTER);
+		controles.add(botones);
+		JPanel navegacion = new JPanel(new FlowLayout(FlowLayout.LEFT));
+		navegacion.add(anterior);
+		navegacion.add(siguiente);
+		controles.add(navegacion);
+		JPanel modos = new JPanel(new FlowLayout(FlowLayout.LEFT));
+		modos.add(new JLabel("Modo"));
+		modos.add(modo);
+		controles.add(modos);
+		abajo.add(controles, BorderLayout.CENTER);
 		abajo.add(aviso, BorderLayout.SOUTH);
 		panel.add(abajo, BorderLayout.SOUTH);
 		return panel;
@@ -133,6 +186,13 @@ public class VentanaPrincipal extends JFrame {
 		});
 		lista.addListSelectionListener(e -> actualizarBotones());
 		reproducir.addActionListener(e -> reproducirSeleccion());
+		crearPlaylist.addActionListener(e -> crearPlaylist());
+		agregarAPlaylist.addActionListener(e -> agregarAPlaylist());
+		selectorPlaylist.addActionListener(e -> actualizarPlaylist());
+		reproducirPlaylist.addActionListener(e -> reproducirPlaylist());
+		anterior.addActionListener(e -> cargarAudio(reproductor::anterior));
+		siguiente.addActionListener(e -> cargarAudio(reproductor::siguiente));
+		modo.addActionListener(e -> reproductor.cambiarModo((ModoReproduccion) modo.getSelectedItem()));
 		pausa.addActionListener(e -> {
 			reproductor.pausarOReanudar();
 			actualizarProgreso();
@@ -154,10 +214,71 @@ public class VentanaPrincipal extends JFrame {
 		actualizarBotones();
 	}
 
-	/** Abre el WAV fuera del hilo de la ventana para mantener los controles activos. */
+	/** Crea una playlist con el nombre ingresado. */
+	private void crearPlaylist() {
+		Playlist playlist = sistema.crearPlaylist(nombrePlaylist.getText());
+		if (playlist == null) {
+			JOptionPane.showMessageDialog(this, "Ingrese un nombre para la playlist");
+			return;
+		}
+		selectorPlaylist.addItem(playlist);
+		selectorPlaylist.setSelectedItem(playlist);
+		nombrePlaylist.setText("");
+	}
+
+	/** Agrega la cancion seleccionada a una playlist elegida. */
+	private void agregarAPlaylist() {
+		Audio audio = lista.getSelectedValue();
+		if (!(audio instanceof Cancion)) {
+			return;
+		}
+		ArrayList<Playlist> playlists = sistema.obtenerPlaylists();
+		if (playlists.isEmpty()) {
+			JOptionPane.showMessageDialog(this, "Primero cree una playlist");
+			return;
+		}
+		Playlist elegida = (Playlist) JOptionPane.showInputDialog(this, "Elija una playlist", "Agregar cancion",
+				JOptionPane.PLAIN_MESSAGE, null, playlists.toArray(), selectorPlaylist.getSelectedItem());
+		if (elegida != null && sistema.agregarCancion(elegida, audio)) {
+			selectorPlaylist.setSelectedItem(elegida);
+			actualizarPlaylist();
+		}
+	}
+
+	/** Muestra las canciones de la playlist seleccionada. */
+	private void actualizarPlaylist() {
+		modeloPlaylist.clear();
+		Playlist playlist = (Playlist) selectorPlaylist.getSelectedItem();
+		if (playlist != null) {
+			ArrayList<Cancion> canciones = playlist.getCanciones();
+			for (int i = 0; i < canciones.size(); i++) {
+				modeloPlaylist.addElement(canciones.get(i));
+			}
+		}
+		actualizarBotones();
+	}
+
+	/** Inicia el audio seleccionado en la biblioteca. */
 	private void reproducirSeleccion() {
 		Audio audio = lista.getSelectedValue();
-		if (audio == null || cargando) {
+		if (audio != null) {
+			ArrayList<Audio> recorrido = sistema.obtenerRecorrido(audio);
+			cargarAudio(() -> reproductor.reproducir(audio, recorrido));
+		}
+	}
+
+	/** Inicia la playlist usando el modo seleccionado. */
+	private void reproducirPlaylist() {
+		Playlist playlist = (Playlist) selectorPlaylist.getSelectedItem();
+		ModoReproduccion modoActual = (ModoReproduccion) modo.getSelectedItem();
+		if (playlist != null) {
+			cargarAudio(() -> reproductor.reproducirPlaylist(playlist, modoActual));
+		}
+	}
+
+	/** Abre el WAV fuera del hilo de la ventana. */
+	private void cargarAudio(Supplier<String> accion) {
+		if (cargando) {
 			return;
 		}
 		cargando = true;
@@ -167,7 +288,7 @@ public class VentanaPrincipal extends JFrame {
 			/** Prepara el archivo y comienza la reproduccion. */
 			@Override
 			protected String doInBackground() {
-				return reproductor.reproducir(audio);
+				return accion.get();
 			}
 
 			/** Muestra el resultado en la ventana. */
@@ -180,6 +301,7 @@ public class VentanaPrincipal extends JFrame {
 				try {
 					String error = get();
 					if (error == null) {
+						Audio audio = reproductor.getAudioActual();
 						actual.setText(audio.toString());
 						actual.setToolTipText(audio.toString());
 						portada.cargarPortada(audio.getRutaPortada());
@@ -203,7 +325,12 @@ public class VentanaPrincipal extends JFrame {
 	/** Habilita los botones que se pueden usar en el estado actual. */
 	private void actualizarBotones() {
 		reproducir.setEnabled(!cargando && lista.getSelectedIndex() >= 0);
+		agregarAPlaylist.setEnabled(!cargando && lista.getSelectedValue() instanceof Cancion);
+		reproducirPlaylist.setEnabled(!cargando && !modeloPlaylist.isEmpty());
 		pausa.setEnabled(!cargando && reproductor.getDuracion() > 0);
+		anterior.setEnabled(!cargando && reproductor.tieneAnterior());
+		siguiente.setEnabled(!cargando && reproductor.tieneSiguiente());
+		modo.setEnabled(!cargando);
 	}
 
 	/** Refresca la barra usando la posicion real del clip. */
@@ -213,5 +340,8 @@ public class VentanaPrincipal extends JFrame {
 		progreso.setValue(duracion == 0 ? 0 : (int) (posicion * 100 / duracion));
 		pausa.setText(reproductor.estaReproduciendo() ? "Pausar" : "Reanudar");
 		actualizarBotones();
+		if (!cargando && reproductor.debeAvanzar()) {
+			cargarAudio(reproductor::siguiente);
+		}
 	}
 }
