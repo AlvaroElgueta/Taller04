@@ -32,6 +32,8 @@ import Taller04.Sistema;
 import Taller04.dominio.Audio;
 import Taller04.dominio.Cancion;
 import Taller04.dominio.Playlist;
+import Taller04.ecualizador.PresetBandas;
+import Taller04.ecualizador.PresetEcualizador;
 import Taller04.reproductor.ModoReproduccion;
 import Taller04.reproductor.Reproductor;
 
@@ -58,6 +60,10 @@ public class VentanaPrincipal extends JFrame {
 	private JButton anterior = new JButton("Anterior");
 	private JButton siguiente = new JButton("Siguiente");
 	private JComboBox<ModoReproduccion> modo = new JComboBox<>(ModoReproduccion.values());
+	private JComboBox<PresetEcualizador> selectorPreset = new JComboBox<>();
+	private JProgressBar graves = new JProgressBar(0, 20);
+	private JProgressBar medios = new JProgressBar(0, 20);
+	private JProgressBar agudos = new JProgressBar(0, 20);
 	private PanelPortada portada = new PanelPortada();
 	private Timer reloj;
 	private boolean cargando;
@@ -75,6 +81,7 @@ public class VentanaPrincipal extends JFrame {
 		JTabbedPane pestanas = new JTabbedPane();
 		pestanas.addTab("Biblioteca", crearBiblioteca());
 		pestanas.addTab("Playlists", crearPanelPlaylists());
+		pestanas.addTab("Ecualizador", crearEcualizador());
 		principal.add(pestanas, BorderLayout.CENTER);
 		principal.add(crearPanelAudio(), BorderLayout.EAST);
 		setContentPane(principal);
@@ -132,6 +139,55 @@ public class VentanaPrincipal extends JFrame {
 		}
 		actualizarPlaylist();
 		return panel;
+	}
+
+	/** Agrega los presets del enunciado y muestra los valores de sus bandas. */
+	private JPanel crearEcualizador() {
+		selectorPreset.addItem(reproductor.getPreset());
+		selectorPreset.addItem(new PresetBandas("Bass Boost", 2.0, 1.0, 1.0));
+		selectorPreset.addItem(new PresetBandas("High Boost", 1.0, 1.0, 2.0));
+		selectorPreset.addItem(new PresetBandas("Vocal", 0.6, 1.6, 0.8));
+		selectorPreset.addItem(new PresetBandas("Cl\u00e1sica", 1.2, 1.0, 1.5));
+		selectorPreset.addItem(new PresetBandas("Jazz", 1.4, 0.8, 1.2));
+		selectorPreset.addItem(new PresetBandas("Pop", 0.8, 1.4, 1.2));
+		selectorPreset.addItem(new PresetBandas("Rock", 1.8, 0.7, 1.6));
+
+		JPanel panel = new JPanel(new BorderLayout());
+		JPanel controles = new JPanel(new GridLayout(4, 2, 4, 4));
+		controles.add(new JLabel("Preset"));
+		controles.add(selectorPreset);
+		controles.add(new JLabel("Graves"));
+		controles.add(graves);
+		controles.add(new JLabel("Medios"));
+		controles.add(medios);
+		controles.add(new JLabel("Agudos"));
+		controles.add(agudos);
+		panel.add(controles, BorderLayout.NORTH);
+		actualizarBandas();
+		return panel;
+	}
+
+	/** Muestra los tres multiplicadores del preset activo. */
+	private void actualizarBandas() {
+		PresetEcualizador preset = reproductor.getPreset();
+		mostrarBanda(graves, preset.getGraves());
+		mostrarBanda(medios, preset.getMedios());
+		mostrarBanda(agudos, preset.getAgudos());
+	}
+
+	/** Muestra el valor numerico y lo representa en la barra. */
+	private void mostrarBanda(JProgressBar barra, double valor) {
+		barra.setValue((int) Math.round(valor * 10));
+		barra.setString(valor + "x");
+		barra.setStringPainted(true);
+	}
+
+	/** Aplica el preset seleccionado sin bloquear la ventana. */
+	private void cambiarEcualizador() {
+		PresetEcualizador nuevo = (PresetEcualizador) selectorPreset.getSelectedItem();
+		if (!cargando && nuevo != null && nuevo != reproductor.getPreset()) {
+			cargarAudio(() -> reproductor.cambiarPreset(nuevo), true);
+		}
 	}
 
 	/** Crea la portada, el progreso y los botones del audio actual. */
@@ -193,6 +249,7 @@ public class VentanaPrincipal extends JFrame {
 		anterior.addActionListener(e -> cargarAudio(reproductor::anterior));
 		siguiente.addActionListener(e -> cargarAudio(reproductor::siguiente));
 		modo.addActionListener(e -> reproductor.cambiarModo((ModoReproduccion) modo.getSelectedItem()));
+		selectorPreset.addActionListener(e -> cambiarEcualizador());
 		pausa.addActionListener(e -> {
 			reproductor.pausarOReanudar();
 			actualizarProgreso();
@@ -278,11 +335,16 @@ public class VentanaPrincipal extends JFrame {
 
 	/** Abre el WAV fuera del hilo de la ventana. */
 	private void cargarAudio(Supplier<String> accion) {
+		cargarAudio(accion, false);
+	}
+
+	/** Abre o ecualiza el audio fuera del hilo de la ventana. */
+	private void cargarAudio(Supplier<String> accion, boolean cambioPreset) {
 		if (cargando) {
 			return;
 		}
 		cargando = true;
-		aviso.setText("Abriendo audio...");
+		aviso.setText(cambioPreset ? "Aplicando preset..." : "Abriendo audio...");
 		actualizarBotones();
 		SwingWorker<String, Void> carga = new SwingWorker<>() {
 			/** Prepara el archivo y comienza la reproduccion. */
@@ -301,10 +363,12 @@ public class VentanaPrincipal extends JFrame {
 				try {
 					String error = get();
 					if (error == null) {
-						Audio audio = reproductor.getAudioActual();
-						actual.setText(audio.toString());
-						actual.setToolTipText(audio.toString());
-						portada.cargarPortada(audio.getRutaPortada());
+						if (!cambioPreset) {
+							Audio audio = reproductor.getAudioActual();
+							actual.setText(audio.toString());
+							actual.setToolTipText(audio.toString());
+							portada.cargarPortada(audio.getRutaPortada());
+						}
 						aviso.setText(" ");
 					} else {
 						aviso.setText(error);
@@ -313,7 +377,11 @@ public class VentanaPrincipal extends JFrame {
 					Thread.currentThread().interrupt();
 					aviso.setText("Carga interrumpida");
 				} catch (ExecutionException e) {
-					aviso.setText("No se pudo reproducir el audio");
+					aviso.setText(cambioPreset ? "No se pudo cambiar el preset" : "No se pudo reproducir el audio");
+				}
+				if (cambioPreset) {
+					selectorPreset.setSelectedItem(reproductor.getPreset());
+					actualizarBandas();
 				}
 				aviso.setToolTipText(aviso.getText());
 				actualizarProgreso();
@@ -331,6 +399,7 @@ public class VentanaPrincipal extends JFrame {
 		anterior.setEnabled(!cargando && reproductor.tieneAnterior());
 		siguiente.setEnabled(!cargando && reproductor.tieneSiguiente());
 		modo.setEnabled(!cargando);
+		selectorPreset.setEnabled(!cargando);
 	}
 
 	/** Refresca la barra usando la posicion real del clip. */

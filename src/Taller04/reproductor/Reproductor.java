@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 
+import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.Clip;
@@ -13,6 +14,8 @@ import javax.sound.sampled.UnsupportedAudioFileException;
 import Taller04.dominio.Audio;
 import Taller04.dominio.EpisodioPodcast;
 import Taller04.dominio.Playlist;
+import Taller04.ecualizador.PresetBandas;
+import Taller04.ecualizador.PresetEcualizador;
 
 /** Maneja el audio actual y su posicion sin depender de Swing. */
 public class Reproductor {
@@ -22,6 +25,7 @@ public class Reproductor {
 	private Audio audioActual;
 	private ColaReproduccion cola = new ColaReproduccion();
 	private boolean finAtendido;
+	private PresetEcualizador preset = new PresetBandas("Flat", 1.0, 1.0, 1.0);
 
 	/** Inicia el audio seleccionado en la biblioteca. */
 	public String reproducir(Audio audio, ArrayList<Audio> recorrido) {
@@ -66,21 +70,14 @@ public class Reproductor {
 		if (!archivo.isFile()) {
 			return "No se encontro el audio: " + audio.getRutaSonido();
 		}
-		Clip nuevo = null;
-		try (AudioInputStream entrada = AudioSystem.getAudioInputStream(archivo)) {
-			nuevo = AudioSystem.getClip();
-			nuevo.open(entrada);
+		Clip nuevo;
+		try {
+			nuevo = prepararClip(archivo, getPreset());
 		} catch (UnsupportedAudioFileException e) {
 			return "Formato de audio no compatible";
 		} catch (LineUnavailableException | IllegalArgumentException e) {
-			if (nuevo != null) {
-				nuevo.close();
-			}
 			return "No se pudo abrir la salida de audio para ese archivo";
 		} catch (IOException e) {
-			if (nuevo != null) {
-				nuevo.close();
-			}
 			return "No se pudo leer el archivo de sonido";
 		}
 		synchronized (this) {
@@ -94,6 +91,76 @@ public class Reproductor {
 			finAtendido = false;
 			alAbrir.run();
 			clip.start();
+		}
+		return null;
+	}
+
+	/** Abre el WAV original y aplica el preset solo si se pueden procesar sus muestras. */
+	private Clip prepararClip(File archivo, PresetEcualizador actual)
+			throws UnsupportedAudioFileException, IOException, LineUnavailableException {
+		Clip nuevo = AudioSystem.getClip();
+		try (AudioInputStream entrada = AudioSystem.getAudioInputStream(archivo)) {
+			AudioFormat formato = entrada.getFormat();
+			if (formato.getEncoding().equals(AudioFormat.Encoding.PCM_SIGNED)
+					&& formato.getSampleSizeInBits() == 16 && !formato.isBigEndian()
+					&& (formato.getChannels() == 1 || formato.getChannels() == 2)
+					&& formato.getFrameSize() == formato.getChannels() * 2 && formato.getSampleRate() > 0) {
+				byte[] original = entrada.readAllBytes();
+				byte[] procesado = actual.aplicar(original, formato);
+				nuevo.open(formato, procesado, 0, procesado.length);
+			} else {
+				nuevo.open(entrada);
+			}
+		} catch (UnsupportedAudioFileException | IOException | LineUnavailableException | IllegalArgumentException e) {
+			nuevo.close();
+			throw e;
+		}
+		return nuevo;
+	}
+
+	/** Devuelve el preset elegido. */
+	public synchronized PresetEcualizador getPreset() {
+		return preset;
+	}
+
+	/** Cambia el preset y conserva la posicion y la pausa del clip actual. */
+	public String cambiarPreset(PresetEcualizador nuevoPreset) {
+		Audio audio;
+		synchronized (this) {
+			if (cerrado) {
+				return "El reproductor esta cerrado";
+			}
+			if (preset == nuevoPreset) {
+				return null;
+			}
+			if (clip == null) {
+				preset = nuevoPreset;
+				return null;
+			}
+			audio = audioActual;
+		}
+
+		Clip nuevo;
+		try {
+			nuevo = prepararClip(new File(audio.getRutaSonido()), nuevoPreset);
+		} catch (UnsupportedAudioFileException | IOException | LineUnavailableException | IllegalArgumentException e) {
+			return "No se pudo cambiar el preset del audio";
+		}
+		synchronized (this) {
+			if (cerrado || audioActual != audio) {
+				nuevo.close();
+				return "El audio actual cambio";
+			}
+			boolean estabaSonando = clip.isRunning();
+			clip.stop();
+			int posicion = clip.getFramePosition();
+			liberarClip();
+			clip = nuevo;
+			preset = nuevoPreset;
+			clip.setFramePosition(Math.min(posicion, clip.getFrameLength()));
+			if (estabaSonando && clip.getFramePosition() < clip.getFrameLength()) {
+				clip.start();
+			}
 		}
 		return null;
 	}
