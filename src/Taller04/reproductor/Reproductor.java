@@ -20,7 +20,7 @@ import Taller04.ecualizador.PresetEcualizador;
 /** Maneja el audio actual y su posicion sin depender de Swing. */
 public class Reproductor {
 
-	private Clip clip;
+	private ClipPreparado preparado;
 	private boolean cerrado;
 	private Audio audioActual;
 	private ColaReproduccion cola = new ColaReproduccion();
@@ -70,7 +70,7 @@ public class Reproductor {
 		if (!archivo.isFile()) {
 			return "No se encontro el audio: " + audio.getRutaSonido();
 		}
-		Clip nuevo;
+		ClipPreparado nuevo;
 		try {
 			nuevo = prepararClip(archivo, getPreset());
 		} catch (UnsupportedAudioFileException e) {
@@ -82,23 +82,24 @@ public class Reproductor {
 		}
 		synchronized (this) {
 			if (cerrado) {
-				nuevo.close();
+				nuevo.getClip().close();
 				return "El reproductor esta cerrado";
 			}
 			liberarClip();
-			clip = nuevo;
+			preparado = nuevo;
 			audioActual = audio;
 			finAtendido = false;
 			alAbrir.run();
-			clip.start();
+			nuevo.getClip().start();
 		}
 		return null;
 	}
 
 	/** Abre el WAV original y aplica el preset solo si se pueden procesar sus muestras. */
-	private Clip prepararClip(File archivo, PresetEcualizador actual)
+	private ClipPreparado prepararClip(File archivo, PresetEcualizador actual)
 			throws UnsupportedAudioFileException, IOException, LineUnavailableException {
 		Clip nuevo = AudioSystem.getClip();
+		byte[] procesado = null;
 		try (AudioInputStream entrada = AudioSystem.getAudioInputStream(archivo)) {
 			AudioFormat formato = entrada.getFormat();
 			if (formato.getEncoding().equals(AudioFormat.Encoding.PCM_SIGNED)
@@ -106,7 +107,7 @@ public class Reproductor {
 					&& (formato.getChannels() == 1 || formato.getChannels() == 2)
 					&& formato.getFrameSize() == formato.getChannels() * 2 && formato.getSampleRate() > 0) {
 				byte[] original = entrada.readAllBytes();
-				byte[] procesado = actual.aplicar(original, formato);
+				procesado = actual.aplicar(original, formato);
 				nuevo.open(formato, procesado, 0, procesado.length);
 			} else {
 				nuevo.open(entrada);
@@ -115,7 +116,7 @@ public class Reproductor {
 			nuevo.close();
 			throw e;
 		}
-		return nuevo;
+		return new ClipPreparado(nuevo, procesado);
 	}
 
 	/** Devuelve el preset elegido. */
@@ -133,14 +134,14 @@ public class Reproductor {
 			if (preset == nuevoPreset) {
 				return null;
 			}
-			if (clip == null) {
+			if (preparado == null) {
 				preset = nuevoPreset;
 				return null;
 			}
 			audio = audioActual;
 		}
 
-		Clip nuevo;
+		ClipPreparado nuevo;
 		try {
 			nuevo = prepararClip(new File(audio.getRutaSonido()), nuevoPreset);
 		} catch (UnsupportedAudioFileException | IOException | LineUnavailableException | IllegalArgumentException e) {
@@ -148,14 +149,16 @@ public class Reproductor {
 		}
 		synchronized (this) {
 			if (cerrado || audioActual != audio) {
-				nuevo.close();
+				nuevo.getClip().close();
 				return "El audio actual cambio";
 			}
+			Clip clip = preparado.getClip();
 			boolean estabaSonando = clip.isRunning();
 			clip.stop();
 			int posicion = clip.getFramePosition();
-			liberarClip();
-			clip = nuevo;
+			clip.close();
+			preparado = nuevo;
+			clip = nuevo.getClip();
 			preset = nuevoPreset;
 			clip.setFramePosition(Math.min(posicion, clip.getFrameLength()));
 			if (estabaSonando && clip.getFramePosition() < clip.getFrameLength()) {
@@ -187,6 +190,7 @@ public class Reproductor {
 
 	/** Detecta una sola vez que termino el audio y corresponde avanzar. */
 	public synchronized boolean debeAvanzar() {
+		Clip clip = obtenerClip();
 		if (clip == null || clip.isRunning() || finAtendido || !cola.avanzaSola()) {
 			return false;
 		}
@@ -199,6 +203,7 @@ public class Reproductor {
 
 	/** Pausa sin perder la posicion o continua desde donde quedo. */
 	public synchronized void pausarOReanudar() {
+		Clip clip = obtenerClip();
 		if (clip == null) {
 			return;
 		}
@@ -215,17 +220,30 @@ public class Reproductor {
 
 	/** Indica si el clip esta reproduciendose. */
 	public synchronized boolean estaReproduciendo() {
+		Clip clip = obtenerClip();
 		return clip != null && clip.isRunning();
 	}
 
 	/** Devuelve la posicion del clip en microsegundos. */
 	public synchronized long getPosicion() {
+		Clip clip = obtenerClip();
 		return clip == null ? 0 : clip.getMicrosecondPosition();
 	}
 
 	/** Devuelve la duracion del clip en microsegundos. */
 	public synchronized long getDuracion() {
+		Clip clip = obtenerClip();
 		return clip == null ? 0 : clip.getMicrosecondLength();
+	}
+
+	/** Devuelve los decibeles del audio que suena o NaN si no se puede graficar. */
+	public synchronized double obtenerDecibeles() {
+		return preparado == null ? Double.NaN : preparado.obtenerDecibeles();
+	}
+
+	/** Obtiene el clip actual si hay un audio abierto. */
+	private Clip obtenerClip() {
+		return preparado == null ? null : preparado.getClip();
 	}
 
 	/** Cierra el reproductor al salir de la ventana. */
@@ -237,10 +255,11 @@ public class Reproductor {
 
 	/** Detiene el clip anterior y libera la linea de audio. */
 	private void liberarClip() {
+		Clip clip = obtenerClip();
 		if (clip != null) {
 			clip.stop();
 			clip.close();
-			clip = null;
+			preparado = null;
 		}
 	}
 }

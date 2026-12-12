@@ -65,6 +65,7 @@ public class VentanaPrincipal extends JFrame {
 	private JProgressBar medios = new JProgressBar(0, 20);
 	private JProgressBar agudos = new JProgressBar(0, 20);
 	private PanelPortada portada = new PanelPortada();
+	private PanelVisualizador visualizador = new PanelVisualizador();
 	private Timer reloj;
 	private boolean cargando;
 
@@ -90,7 +91,7 @@ public class VentanaPrincipal extends JFrame {
 		aviso.setText(avisoInicial.isEmpty() ? " " : avisoInicial);
 		actualizarBiblioteca();
 		conectarControles();
-		reloj = new Timer(120, e -> actualizarProgreso());
+		reloj = new Timer(50, e -> actualizarProgreso());
 		reloj.start();
 		addWindowListener(new WindowAdapter() {
 			/** Libera el clip y detiene las actualizaciones al salir. */
@@ -190,12 +191,15 @@ public class VentanaPrincipal extends JFrame {
 		}
 	}
 
-	/** Crea la portada, el progreso y los botones del audio actual. */
+	/** Crea la portada, el visualizador y los controles del audio. */
 	private JPanel crearPanelAudio() {
 		JPanel panel = new JPanel(new BorderLayout(0, 4));
 		panel.setPreferredSize(new Dimension(300, 0));
 		panel.add(actual, BorderLayout.NORTH);
-		panel.add(portada, BorderLayout.CENTER);
+		JPanel muestras = new JPanel(new GridLayout(1, 2, 4, 0));
+		muestras.add(portada);
+		muestras.add(visualizador);
+		panel.add(muestras, BorderLayout.CENTER);
 
 		JPanel abajo = new JPanel(new BorderLayout());
 		abajo.add(progreso, BorderLayout.NORTH);
@@ -368,6 +372,7 @@ public class VentanaPrincipal extends JFrame {
 							actual.setText(audio.toString());
 							actual.setToolTipText(audio.toString());
 							portada.cargarPortada(audio.getRutaPortada());
+							visualizador.reiniciar();
 						}
 						aviso.setText(" ");
 					} else {
@@ -402,11 +407,17 @@ public class VentanaPrincipal extends JFrame {
 		selectorPreset.setEnabled(!cargando);
 	}
 
-	/** Refresca la barra usando la posicion real del clip. */
+	/** Refresca la barra y la onda usando la posicion real del clip. */
 	private void actualizarProgreso() {
 		long duracion = reproductor.getDuracion();
 		long posicion = reproductor.getPosicion();
 		progreso.setValue(duracion == 0 ? 0 : (int) (posicion * 100 / duracion));
+		if (!cargando) {
+			double nivel = reproductor.obtenerDecibeles();
+			if (!Double.isNaN(nivel)) {
+				visualizador.agregarMuestra(posicion, nivel);
+			}
+		}
 		pausa.setText(reproductor.estaReproduciendo() ? "Pausar" : "Reanudar");
 		actualizarBotones();
 		if (!cargando && reproductor.debeAvanzar()) {
