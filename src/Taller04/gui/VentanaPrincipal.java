@@ -21,6 +21,7 @@ import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingWorker;
@@ -64,6 +65,8 @@ public class VentanaPrincipal extends JFrame {
 	private JProgressBar graves = new JProgressBar(0, 20);
 	private JProgressBar medios = new JProgressBar(0, 20);
 	private JProgressBar agudos = new JProgressBar(0, 20);
+	private JTextArea wrapped = new JTextArea();
+	private long ultimoWrapped;
 	private PanelPortada portada = new PanelPortada();
 	private PanelVisualizador visualizador = new PanelVisualizador();
 	private Timer reloj;
@@ -83,6 +86,8 @@ public class VentanaPrincipal extends JFrame {
 		pestanas.addTab("Biblioteca", crearBiblioteca());
 		pestanas.addTab("Playlists", crearPanelPlaylists());
 		pestanas.addTab("Ecualizador", crearEcualizador());
+		pestanas.addTab("Wrapped", crearWrapped());
+		pestanas.addChangeListener(e -> actualizarWrapped());
 		principal.add(pestanas, BorderLayout.CENTER);
 		principal.add(crearPanelAudio(), BorderLayout.EAST);
 		setContentPane(principal);
@@ -188,6 +193,25 @@ public class VentanaPrincipal extends JFrame {
 		PresetEcualizador nuevo = (PresetEcualizador) selectorPreset.getSelectedItem();
 		if (!cargando && nuevo != null && nuevo != reproductor.getPreset()) {
 			cargarAudio(() -> reproductor.cambiarPreset(nuevo), true);
+		}
+	}
+
+	/** Crea la pestana que muestra las estadisticas de la sesion. */
+	private JScrollPane crearWrapped() {
+		wrapped.setEditable(false);
+		wrapped.setLineWrap(true);
+		wrapped.setWrapStyleWord(true);
+		return new JScrollPane(wrapped);
+	}
+
+	/** Refresca las estadisticas visibles de Wrapped. */
+	private void actualizarWrapped() {
+		if (wrapped.isShowing()) {
+			String resumen = reproductor.obtenerWrapped();
+			if (!resumen.equals(wrapped.getText())) {
+				wrapped.setText(resumen);
+			}
+			ultimoWrapped = System.currentTimeMillis();
 		}
 	}
 
@@ -420,8 +444,11 @@ public class VentanaPrincipal extends JFrame {
 		}
 		pausa.setText(reproductor.estaReproduciendo() ? "Pausar" : "Reanudar");
 		actualizarBotones();
+		if (System.currentTimeMillis() - ultimoWrapped >= 500) {
+			actualizarWrapped();
+		}
 		if (!cargando && reproductor.debeAvanzar()) {
-			cargarAudio(reproductor::siguiente);
+			cargarAudio(reproductor::avanzarAutomaticamente);
 		}
 	}
 }

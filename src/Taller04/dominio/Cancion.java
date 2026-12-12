@@ -2,6 +2,8 @@ package Taller04.dominio;
 
 import java.util.Locale;
 
+import Taller04.wrapped.VisitanteAudio;
+
 /** Representa una cancion de la biblioteca. */
 public class Cancion extends Audio {
 
@@ -30,6 +32,12 @@ public class Cancion extends Audio {
 	public boolean coincideCon(String consulta) {
 		return super.coincideCon(consulta) || artista.toLowerCase(Locale.ROOT).contains(consulta)
 				|| genero.toLowerCase(Locale.ROOT).contains(consulta);
+	}
+
+	/** Permite al visitante registrar esta cancion. */
+	@Override
+	public void aceptar(VisitanteAudio visitante, long tiempo, boolean saltada) {
+		visitante.visitar(this, tiempo, saltada);
 	}
 
 	/** Muestra la informacion de la cancion en la biblioteca. */

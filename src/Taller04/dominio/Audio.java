@@ -2,6 +2,8 @@ package Taller04.dominio;
 
 import java.util.Locale;
 
+import Taller04.wrapped.VisitanteAudio;
+
 /** Datos que comparten las canciones y los episodios. */
 public abstract class Audio {
 
@@ -35,4 +37,7 @@ public abstract class Audio {
 	public boolean coincideCon(String consulta) {
 		return titulo.toLowerCase(Locale.ROOT).contains(consulta);
 	}
+
+	/** Entrega los datos de reproduccion al visitante. */
+	public abstract void aceptar(VisitanteAudio visitante, long tiempo, boolean saltada);
 }

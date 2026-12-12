@@ -10,6 +10,8 @@ aleatorio o por duracion. Los episodios avanzan dentro del mismo podcast.
 El ecualizador muestra los valores de sus tres bandas y permite cambiar de preset
 sin reiniciar el audio.
 El visualizador dibuja los decibeles del audio junto a la portada.
+Wrapped muestra las estadisticas de la sesion actual: minutos, cancion mas
+escuchada, cancion mas saltada, artista mas escuchado y genero favorito.
 
 ## Integrantes
 
@@ -24,6 +26,14 @@ El visualizador dibuja los decibeles del audio junto a la portada.
 - `Taller04.gui`: ventana de la biblioteca, portada y visualizador.
 - `Taller04.reproductor`: abre los archivos de audio y controla el clip actual.
 - `Taller04.ecualizador`: estrategias para procesar las bandas del audio.
+- `Taller04.wrapped`: historial y visitante para calcular las estadisticas.
 - `biblioteca.txt`: plantilla en la raiz del proyecto. Reemplazar las rutas de ejemplo por las de los archivos agregados.
 - `sonidos/`: los WAV se agregan manualmente.
 - `portadas/`: las imagenes se agregan manualmente. Si no hay una portada, se muestra el icono por defecto.
+
+## Instrucciones de ejecucion
+
+1. Importar el proyecto en Eclipse con `File > Import > Existing Projects into Workspace`.
+2. Usar Java 21 y ejecutar `Taller04.App` con `Run As > Java Application`.
+3. Dejar la carpeta del proyecto como directorio de trabajo para que se encuentre `biblioteca.txt`.
+4. Seleccionar un audio en Biblioteca y presionar `Reproducir`. Hay un WAV y una portada de ejemplo listos para usar.

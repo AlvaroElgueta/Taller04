@@ -1,5 +1,7 @@
 package Taller04.dominio;
 
+import Taller04.wrapped.VisitanteAudio;
+
 /** Representa un episodio perteneciente a un podcast. */
 public class EpisodioPodcast extends Audio {
 
@@ -22,6 +24,12 @@ public class EpisodioPodcast extends Audio {
 	/** Devuelve el numero del episodio dentro del podcast. */
 	public int getNumeroEpisodio() {
 		return numeroEpisodio;
+	}
+
+	/** Permite al visitante registrar este episodio. */
+	@Override
+	public void aceptar(VisitanteAudio visitante, long tiempo, boolean saltada) {
+		visitante.visitar(this, tiempo, saltada);
 	}
 
 	/** Muestra la informacion del episodio en la biblioteca. */

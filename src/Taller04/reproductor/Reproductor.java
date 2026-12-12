@@ -16,6 +16,8 @@ import Taller04.dominio.EpisodioPodcast;
 import Taller04.dominio.Playlist;
 import Taller04.ecualizador.PresetBandas;
 import Taller04.ecualizador.PresetEcualizador;
+import Taller04.wrapped.EstadisticasWrapped;
+import Taller04.wrapped.Reproduccion;
 
 /** Maneja el audio actual y su posicion sin depender de Swing. */
 public class Reproductor {
@@ -26,6 +28,9 @@ public class Reproductor {
 	private ColaReproduccion cola = new ColaReproduccion();
 	private boolean finAtendido;
 	private PresetEcualizador preset = new PresetBandas("Flat", 1.0, 1.0, 1.0);
+	private ArrayList<Reproduccion> historial = new ArrayList<>();
+	private Reproduccion reproduccionActual;
+	private long posicionRegistrada;
 
 	/** Inicia el audio seleccionado en la biblioteca. */
 	public String reproducir(Audio audio, ArrayList<Audio> recorrido) {
@@ -46,13 +51,33 @@ public class Reproductor {
 		});
 	}
 
-	/** Abre el siguiente audio de la cola actual. */
+	/** Abre el siguiente audio por accion del usuario. */
 	public String siguiente() {
+		return avanzar(true);
+	}
+
+	/** Avanza por fin de pista sin registrar un salto. */
+	public String avanzarAutomaticamente() {
+		return avanzar(false);
+	}
+
+	/** Abre la siguiente pista y registra solo los saltos manuales exitosos. */
+	private String avanzar(boolean manual) {
 		Audio audio = cola.siguiente();
 		if (audio == null) {
 			return "No hay un audio siguiente";
 		}
-		return abrirAudio(audio, cola::confirmarSiguiente);
+		Reproduccion saltada = manual ? obtenerSalto() : null;
+		return abrirAudio(audio, cola::confirmarSiguiente, saltada);
+	}
+
+	/** Obtiene la reproduccion que aun no ha terminado. */
+	private synchronized Reproduccion obtenerSalto() {
+		Clip clip = obtenerClip();
+		if (clip != null && clip.getFramePosition() < clip.getFrameLength()) {
+			return reproduccionActual;
+		}
+		return null;
 	}
 
 	/** Abre el audio anterior de la cola actual. */
@@ -66,6 +91,11 @@ public class Reproductor {
 
 	/** Cambia el audio y la posicion de la cola solo si se pudo abrir el archivo. */
 	private String abrirAudio(Audio audio, Runnable alAbrir) {
+		return abrirAudio(audio, alAbrir, null);
+	}
+
+	/** Cierra el registro anterior al cambiar de pista. */
+	private String abrirAudio(Audio audio, Runnable alAbrir, Reproduccion saltada) {
 		File archivo = new File(audio.getRutaSonido());
 		if (!archivo.isFile()) {
 			return "No se encontro el audio: " + audio.getRutaSonido();
@@ -86,8 +116,12 @@ public class Reproductor {
 				return "El reproductor esta cerrado";
 			}
 			liberarClip();
+			if (saltada != null) {
+				saltada.marcarSalto();
+			}
 			preparado = nuevo;
 			audioActual = audio;
+			iniciarRegistro();
 			finAtendido = false;
 			alAbrir.run();
 			nuevo.getClip().start();
@@ -156,11 +190,13 @@ public class Reproductor {
 			boolean estabaSonando = clip.isRunning();
 			clip.stop();
 			int posicion = clip.getFramePosition();
+			actualizarTiempo(clip);
 			clip.close();
 			preparado = nuevo;
 			clip = nuevo.getClip();
 			preset = nuevoPreset;
 			clip.setFramePosition(Math.min(posicion, clip.getFrameLength()));
+			posicionRegistrada = clip.getMicrosecondPosition();
 			if (estabaSonando && clip.getFramePosition() < clip.getFrameLength()) {
 				clip.start();
 			}
@@ -209,9 +245,12 @@ public class Reproductor {
 		}
 		if (clip.isRunning()) {
 			clip.stop();
+			actualizarTiempo(clip);
 		} else {
 			if (clip.getFramePosition() >= clip.getFrameLength()) {
+				actualizarTiempo(clip);
 				clip.setFramePosition(0);
+				iniciarRegistro();
 				finAtendido = false;
 			}
 			clip.start();
@@ -241,6 +280,34 @@ public class Reproductor {
 		return preparado == null ? Double.NaN : preparado.obtenerDecibeles();
 	}
 
+	/** Registra una nueva escucha al comenzar desde el inicio. */
+	private void iniciarRegistro() {
+		reproduccionActual = new Reproduccion(audioActual);
+		historial.add(reproduccionActual);
+		posicionRegistrada = 0;
+	}
+
+	/** Acumula solo el avance del clip desde la ultima medicion. */
+	private void actualizarTiempo(Clip clip) {
+		if (clip != null && reproduccionActual != null) {
+			long posicion = clip.getMicrosecondPosition();
+			if (posicion > posicionRegistrada) {
+				reproduccionActual.sumarTiempo(posicion - posicionRegistrada);
+			}
+			posicionRegistrada = posicion;
+		}
+	}
+
+	/** Actualiza los minutos y calcula el Wrapped visitando el historial. */
+	public synchronized String obtenerWrapped() {
+		actualizarTiempo(obtenerClip());
+		EstadisticasWrapped estadisticas = new EstadisticasWrapped();
+		for (int i = 0; i < historial.size(); i++) {
+			historial.get(i).aceptar(estadisticas);
+		}
+		return estadisticas.mostrarResumen();
+	}
+
 	/** Obtiene el clip actual si hay un audio abierto. */
 	private Clip obtenerClip() {
 		return preparado == null ? null : preparado.getClip();
@@ -258,6 +325,7 @@ public class Reproductor {
 		Clip clip = obtenerClip();
 		if (clip != null) {
 			clip.stop();
+			actualizarTiempo(clip);
 			clip.close();
 			preparado = null;
 		}
